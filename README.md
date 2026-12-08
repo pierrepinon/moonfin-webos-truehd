@@ -1,3 +1,10 @@
+> **Personal build.** This repository is a fork of Moonfin for LG webOS TVs patched with
+> [dts_restore_plus](https://github.com/josippapez/dts_restore_plus): Dolby TrueHD is reported as playable
+> when the set itself says it has the decoder, the way DTS is already decided — no setting to turn on.
+> It keeps the official app id, so it installs over your Moonfin and keeps its login and settings.
+> Install instructions and the diff are in [PATCH-TRUEHD.md](PATCH-TRUEHD.md). Everything else is upstream
+> Moonfin — its own releases remain the place to get official builds.
+
 <h1 align="center">Moonfin for Smart-TVs</h1>
 <h3 align="center">Premium Jellyfin, Emby, Plex and Silo client for webOS and Tizen TVs, Fire TV and Xbox</h3>
 

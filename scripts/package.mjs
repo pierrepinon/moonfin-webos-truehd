@@ -91,7 +91,7 @@ if (target === 'webos') {
   tool('ares-package', ares)
   let ipk = join(out, `${appinfo.id}_${version}_all.ipk`)
   if (!test) {
-    const named = join(out, `Moonfin_webOS_v${version}.ipk`)
+    const named = join(out, `Moonfin_TrueHD_webOS_v${version}.ipk`)
     renameSync(ipk, named)
     ipk = named
     // The Homebrew Channel's repository entry, in the shape earlier releases published it.
@@ -104,7 +104,8 @@ if (target === 'webos') {
       iconUri: 'https://raw.githubusercontent.com/Moonfin-Client/Smart-TV/main/packaging/webos/icon-130.png',
       sourceUrl: 'https://github.com/Moonfin-Client/Smart-TV',
       rootRequired: false,
-      ipkUrl: `Moonfin_webOS_v${version}.ipk`,
+      ipkUrl: `Moonfin_TrueHD_webOS_v${version}.ipk`,
+      ipkSize: statSync(ipk).size,
       ipkHash: { sha256: createHash('sha256').update(readFileSync(ipk)).digest('hex') },
     }
     writeFileSync(join(out, 'org.moonfin.webos.manifest.json'), JSON.stringify(manifest, null, 2) + '\n')

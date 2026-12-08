@@ -1,0 +1,15 @@
+{
+  "id": "org.moonfin.webos",
+  "version": "3.1.3",
+  "type": "web",
+  "title": "Moonfin (TrueHD)",
+  "appDescription": "Moonfin is an enhanced Jellyfin client for LG Smart TVs supporting webOS 3+. This personal build announces Dolby TrueHD and MLP when the TV itself reports the decoder, as it already does for DTS, so nothing has to be turned on: a stock LG set still sends no TrueHD, a TV patched with dts_restore_plus (the DTS Enabler app) plays or bitstreams it. It carries the official app id, so it installs over Moonfin and keeps its login and settings.",
+  "iconUri": "https://raw.githubusercontent.com/Moonfin-Client/Smart-TV/main/packaging/webos/icon-130.png",
+  "sourceUrl": "https://github.com/pierrepinon/moonfin-webos-truehd",
+  "rootRequired": false,
+  "ipkUrl": "Moonfin_TrueHD_webOS_v3.1.3.ipk",
+  "ipkSize": 0,
+  "ipkHash": {
+    "sha256": ""
+  }
+}

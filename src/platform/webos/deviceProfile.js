@@ -30,17 +30,6 @@ const isLosslessPassthroughOutput = (audioStatus = {}) => {
 	return digital !== 'pcm';
 };
 
-// LG only sends TrueHD out over eARC from an HDMI input, never from an app, and its player skips the
-// track and plays another one from the file instead (#668). Sets changed to bitstream it, such as rooted
-// ones running dts_restore_plus, can opt in with Settings > Audio > Experimental TrueHD Attempt.
-const isExperimentalTruehdEnabled = () => {
-	try {
-		return window.localStorage.getItem('moonfin.experimentalTruehd') === 'true';
-	} catch {
-		return false;
-	}
-};
-
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const lunaRequest = async (service, method, parameters) => {
@@ -122,8 +111,9 @@ const applyAudioOutputPath = async (baseCaps, request) => {
 		...baseCaps,
 		dts,
 		dtshd: receiverPassthrough && !!(dts.mkv || dts.mp4 || dts.ts),
-		// Read at every playback, so a change of the setting needs no restart.
-		truehd: receiverPassthrough && isExperimentalTruehdEnabled(),
+		// Not gated on the receiver: the set decodes TrueHD to its own speakers as well, and the probe
+		// in loadCapabilities already told us it has the decoder.
+		truehd: !!baseCaps.truehd,
 		audioOutputStatus,
 		externalAudioPathActive: receiverPassthrough
 	};
@@ -199,6 +189,24 @@ const canPlayDts = () => {
 	const video = document.createElement('video');
 	return !!(video.canPlayType('video/mp4; codecs="dts-"').replace(/no/, '')
 		|| video.canPlayType('video/mp4; codecs="dts+"').replace(/no/, ''));
+};
+
+// LG ships no TrueHD decoder at all: its player skips a TrueHD track and plays another one from the file
+// instead (#668). A TV patched with dts_restore_plus has avdec_truehd and avdec_mlp back, plus TRUEHD and
+// MLP in umediaserver's codec capability list, and the media engine is where that shows: it answers for
+// TrueHD where a stock set answers nothing. The MP4 sample entry is mlpa; Matroska and raw tracks go
+// through the GStreamer caps names.
+const TRUEHD_TYPES = [
+	'audio/mp4; codecs="mlpa"',
+	'video/mp4; codecs="mlpa"',
+	'audio/x-truehd',
+	'audio/x-mlp'
+];
+
+export const canPlayTruehd = () => {
+	if (typeof document === 'undefined') return false;
+	const video = document.createElement('video');
+	return TRUEHD_TYPES.some((type) => !!String(video.canPlayType(type) || '').replace(/no/, ''));
 };
 
 // LG documents DTS in AVI and MKV on webOS 4, in MKV only on 5 to 22, and in MKV, MP4 and TS
@@ -294,8 +302,9 @@ const loadCapabilities = async () => {
 		dtsBase,
 		ac3: true,
 		eac3: true,
-		// Only offered on opt-in, while a receiver takes the bitstream (applyAudioOutputPath).
-		truehd: false,
+		// Asked of the set rather than assumed, like DTS above: a stock LG set answers nothing, so nothing
+		// changes for it, and a set patched with dts_restore_plus answers.
+		truehd: canPlayTruehd(),
 		dtshd: false,
 		// The TV decodes FLAC to LPCM, so it direct plays in a video container on modern
 		// webOS even though LG only lists it as a standalone format.

@@ -1,6 +1,6 @@
-// TrueHD on webOS is only offered on the opt-in, and only while a receiver takes the bitstream, with the
-// Luna services stubbed:
-//   node --conditions=browser src/platform/webos/truehdOptIn.check.mjs
+// TrueHD on webOS is offered when the set's own media engine answers for it, the way DTS is decided, with
+// the Luna services stubbed:
+//   node --conditions=browser src/platform/webos/truehdSupport.check.mjs
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
@@ -28,49 +28,64 @@ registerHooks({
   },
 })
 
-const store = {}
-globalThis.window = { localStorage: { getItem: (k) => store[k] ?? null } }
-globalThis.document = { createElement: () => ({ canPlayType: () => '' }) }
-const { getDeviceCapabilities, getJellyfinDeviceProfile } = await import('./deviceProfile.js')
+// What the media engine answers for the TrueHD types a decoder makes it aware of, and nothing else.
+let engineAnswer = ''
+globalThis.window = { localStorage: { getItem: () => null } }
+globalThis.document = {
+  createElement: () => ({ canPlayType: (type) => (/truehd|mlp/i.test(type) ? engineAnswer : '') })
+}
+const { canPlayTruehd, clearCapabilitiesCache, getDeviceCapabilities, getJellyfinDeviceProfile } =
+  await import('./deviceProfile.js')
 const { isAudioStreamPlayable } = await import('./video.js')
 
 const mkvAudio = async (options = {}) =>
   (await getJellyfinDeviceProfile(options)).DirectPlayProfiles.filter((p) => p.Container === 'mkv').flatMap((p) => p.AudioCodec.split(','))
 const truehd = { Codec: 'truehd' }
+const reread = async () => {
+  clearCapabilitiesCache()
+  return getDeviceCapabilities()
+}
 
-// A stock set, sound to a receiver over eARC: no TrueHD, as before.
+// A stock set, sound to a receiver over eARC: LG ships no TrueHD decoder, so no TrueHD.
 globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'passThrough' }
-assert.equal((await getDeviceCapabilities()).truehd, false)
+engineAnswer = ''
+assert.equal(canPlayTruehd(), false)
+assert.equal((await reread()).truehd, false)
 assert.ok(!(await mkvAudio()).includes('truehd'))
-assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities()), false)
+assert.equal(isAudioStreamPlayable(truehd, await reread()), false)
 
-// Opted in with a receiver: offered in MKV, and the track counts as one the TV plays.
-store['moonfin.experimentalTruehd'] = 'true'
-assert.equal((await getDeviceCapabilities()).truehd, true)
+// A set patched with dts_restore_plus answers: offered in MKV, and the track counts as one the TV plays.
+engineAnswer = 'probably'
+assert.equal(canPlayTruehd(), true)
+assert.equal((await reread()).truehd, true)
 assert.ok((await mkvAudio()).includes('truehd'))
-assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities()), true)
+assert.equal(isAudioStreamPlayable(truehd, await reread()), true)
 // MKV only: a TS file's TrueHD track still counts as unplayable, so a compatible second track is picked.
-assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), {}, 'mkv'), true)
-assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), {}, 'ts'), false)
+assert.equal(isAudioStreamPlayable(truehd, await reread(), {}, 'mkv'), true)
+assert.equal(isAudioStreamPlayable(truehd, await reread(), {}, 'ts'), false)
 // Jellyfin sends MP4 as a list, and DTS in it still counts as playable on a set that takes DTS in MP4.
 assert.equal(isAudioStreamPlayable({ Codec: 'dts' }, { dts: { mp4: true } }, {}, 'mov,mp4,m4a,3gp,3g2,mj2'), true)
 
 // Passthrough switched off in Moonfin's own settings takes it away again.
 const off = { passthroughSettings: { passthroughEnabled: false } }
 assert.ok(!(await mkvAudio(off)).includes('truehd'))
-assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), { passthroughEnabled: false }), false)
+assert.equal(isAudioStreamPlayable(truehd, await reread(), { passthroughEnabled: false }), false)
 
 // TrueHD Passthrough switched off takes it away too.
 const noTruehd = { passthroughSettings: { truehdPassthrough: false } }
 assert.ok(!(await mkvAudio(noTruehd)).includes('truehd'))
-assert.equal(isAudioStreamPlayable(truehd, await getDeviceCapabilities(), { truehdPassthrough: false }), false)
+assert.equal(isAudioStreamPlayable(truehd, await reread(), { truehdPassthrough: false }), false)
 
-// Opted in, but a PCM output can't take the bitstream. On Auto a set changed for TrueHD decodes it itself and
-// keeps the picture direct playing, so it's still offered.
+// The sound path doesn't decide: a PCM output still leaves TrueHD in the profile the server reads, because
+// the set decodes the track itself instead of bitstreaming it.
 globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'pcm' }
-assert.equal((await getDeviceCapabilities()).truehd, false)
-assert.ok(!(await mkvAudio()).includes('truehd'))
-globalThis.__sound = { soundOutput: 'external_arc', soundOutputDigital: 'auto' }
-assert.equal((await getDeviceCapabilities()).truehd, true)
+assert.equal((await reread()).truehd, true)
+assert.ok((await mkvAudio()).includes('truehd'))
+assert.equal(isAudioStreamPlayable(truehd, await reread()), true)
+// Speaker output neither, which is what a patched set without a receiver does.
+globalThis.__sound = { soundOutput: 'tv_speaker', soundOutputDigital: 'pcm' }
+assert.equal((await reread()).truehd, true)
+assert.ok((await mkvAudio()).includes('truehd'))
+assert.equal(isAudioStreamPlayable(truehd, await reread()), true)
 
-console.log('truehdOptIn ok')
+console.log('truehdSupport ok')
